@@ -4,6 +4,8 @@
 
 FinStream AI replays simulated credit card purchases and flags transactions that stand out from a customer's recent spending. I wanted to see how much context a few previous purchases can add. A $300 charge might be routine for one customer and several times the usual amount for another.
 
+![Streamlit dashboard showing live purchase counts, category spending, customer baselines, and anomaly scores](docs/finstream-dashboard.png)
+
 ## Run locally
 
 You need Docker Desktop or Docker Engine with Compose v2. The sample data comes with the repository.
@@ -72,7 +74,7 @@ docker compose exec postgres psql -U finstream -d finstream -c \
           (SELECT count(*) FROM transaction_risk WHERE rule_alert IS NOT NULL) AS rule_alerts;"
 ```
 
-In a 5 minute 6 second run, the purchase count rose from 571 to 4,080. The risk table reached 4,080 rows and the rule alert count rose from 0 to 43. Both consumers kept adding rows throughout the run.
+During a 5-minute, 8-second check, both tables grew from 15,598 to 18,995 rows. The rule alert count rose from 213 to 280 and the model alert count rose from 143 to 194.
 
 The dashboard shows the same flow through the transaction count, recent purchase count, total spend, rule alerts and model alerts. The charts track transaction volume, spending by category, the size of purchases relative to the customer's history and anomaly scores over time.
 
@@ -98,7 +100,6 @@ The trained model is bundled with the app. To reproduce the [evaluation](models/
 python -m pip install -r requirements.txt
 python -m scripts.train_model
 ```
-
 
 ## Public demo
 
