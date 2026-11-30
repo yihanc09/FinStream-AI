@@ -7,6 +7,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY finstream/ finstream/
 COPY sample/ sample/
 COPY .streamlit/ .streamlit/
-COPY dashboard.py .
+COPY dashboard.py dashboard.css ./
 COPY sql/ sql/
 COPY models/ models/

@@ -1,0 +1,115 @@
+[data-testid="stMainBlockContainer"] {
+    max-width: 88rem;
+    padding: 2.75rem 2.5rem 3rem;
+}
+
+[data-testid="stHeader"] {
+    background: #f6f5f0;
+    height: 2.25rem;
+}
+
+.st-key-masthead h1 {
+    color: #202a34;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(2.2rem, 4.5vw, 3.55rem);
+    font-weight: 400;
+    letter-spacing: -0.045em;
+    line-height: 1.07;
+    padding: 0;
+}
+
+.st-key-masthead [data-testid="stVerticalBlock"] {
+    gap: 0.4rem;
+}
+
+.st-key-masthead [data-testid="stMarkdownContainer"] p,
+.stream-status {
+    color: #59636e;
+    font-size: 0.86rem;
+}
+
+.st-key-masthead [data-testid="stMarkdownContainer"] strong {
+    color: #873f35;
+    font-size: 0.85rem;
+    font-weight: 650;
+    letter-spacing: 0.035em;
+}
+
+.stream-status {
+    align-items: center;
+    border-top: 1px solid #deddd6;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+    padding-top: 0.75rem;
+}
+
+.stream-status strong {
+    align-items: center;
+    color: #36594c;
+    display: inline-flex;
+    gap: 0.4rem;
+}
+
+.stream-status strong::before {
+    background: currentColor;
+    border-radius: 50%;
+    content: "";
+    height: 0.45rem;
+    width: 0.45rem;
+}
+
+.stream-status.paused strong {
+    color: #873f35;
+}
+
+[data-testid="stMetric"] {
+    background: #ffffff;
+    border-color: #deddd6;
+    padding: 0.75rem 0.95rem;
+}
+
+[data-testid="stMetricLabel"] p {
+    color: #59636e;
+    font-size: 0.81rem;
+}
+
+[data-testid="stMetricValue"] {
+    color: #202a34;
+    font-size: clamp(1.3rem, 2.35vw, 2.02rem);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.035em;
+}
+
+.st-key-flow,
+.st-key-categories,
+.st-key-spending,
+.st-key-scores,
+.st-key-alerts {
+    background: #ffffff;
+}
+
+.st-key-flow h3,
+.st-key-categories h3,
+.st-key-spending h3,
+.st-key-scores h3,
+.st-key-alerts h3 {
+    font-size: 1.05rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    padding: 0;
+}
+
+@media (max-width: 640px) {
+    [data-testid="stMainBlockContainer"] {
+        padding: 2rem 1rem 2rem;
+    }
+
+    [data-testid="stMetricValue"] {
+        font-size: 1.6rem;
+    }
+}
+
+[data-testid="stVegaLiteChart"] {
+    padding-top: 0.4rem;
+}
