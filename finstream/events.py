@@ -31,7 +31,7 @@ class Transaction(Purchase):
     def to_message(self) -> dict:
         return {
             **self.__dict__,
-            "amount_usd": str(self.amount_usd),
+            "amount_usd": float(self.amount_usd),
             "source_time": self.source_time.isoformat(),
             "streamed_at": self.streamed_at.isoformat(),
             "event_id": str(self.event_id),
@@ -43,7 +43,7 @@ class Transaction(Purchase):
         return cls(
             **{
                 **data,
-                "amount_usd": Decimal(data["amount_usd"]),
+                "amount_usd": Decimal(str(data["amount_usd"])),
                 "source_time": datetime.fromisoformat(data["source_time"]),
                 "streamed_at": datetime.fromisoformat(data["streamed_at"]),
                 "event_id": UUID(data["event_id"]),

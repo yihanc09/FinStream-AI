@@ -8,7 +8,37 @@ x-kafka-env: &kafka-env
   KAFKA_BOOTSTRAP_SERVERS: kafka:29092
   KAFKA_TOPIC: financial_transactions
 
+x-db-env: &db-env
+  PGHOST: postgres
+  PGDATABASE: finstream
+  PGUSER: finstream
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: finstream
+      POSTGRES_USER: finstream
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "finstream", "-d", "finstream"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  schema-init:
+    image: postgres:16-alpine
+    environment: *db-env
+    volumes:
+      - ./sql/schema.sql:/schema.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/schema.sql"]
+
   kafka:
     image: apache/kafka:4.1.0
     environment:
@@ -26,9 +56,9 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes:
-      - kafka-data:/tmp/kraft-combined-logs
+      - kafka-data:/var/lib/kafka/data
     healthcheck:
       test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "kafka:29092"]
       interval: 10s
@@ -67,5 +97,19 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  storage:
+    <<: *app
+    command: ["python", "-m", "finstream.storage_consumer"]
+    environment:
+      <<: [*kafka-env, *db-env]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      schema-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+
 volumes:
+  postgres-data:
   kafka-data:
