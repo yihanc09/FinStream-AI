@@ -6,3 +6,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY finstream/ finstream/
 COPY sample/ sample/
+COPY .streamlit/ .streamlit/
+COPY dashboard.py .
+COPY sql/ sql/

@@ -1,0 +1,11 @@
+services:
+  producer:
+    environment:
+      REPLAY_PATH: /input/fraudTest.csv
+    volumes:
+      - type: bind
+        source: ./data/fraudTest.csv
+        target: /input/fraudTest.csv
+        read_only: true
+        bind:
+          create_host_path: false

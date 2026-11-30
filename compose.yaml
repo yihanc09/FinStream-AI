@@ -30,14 +30,12 @@ services:
       retries: 20
 
   schema-init:
-    image: postgres:16-alpine
+    <<: *app
     environment: *db-env
-    volumes:
-      - ./sql/schema.sql:/schema.sql:ro
     depends_on:
       postgres:
         condition: service_healthy
-    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/schema.sql"]
+    command: ["python", "-m", "finstream.database"]
 
   kafka:
     image: apache/kafka:4.1.0
@@ -88,10 +86,8 @@ services:
     command: ["python", "-m", "finstream.producer"]
     environment:
       <<: *kafka-env
-      REPLAY_PATH: ${REPLAY_PATH:-sample/transactions.csv}
+      REPLAY_PATH: sample/transactions.csv
       REPLAY_RATE: ${REPLAY_RATE:-12}
-    volumes:
-      - ./data:/input:ro
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -120,6 +116,22 @@ services:
         condition: service_completed_successfully
       schema-init:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  dashboard:
+    <<: *app
+    command: ["streamlit", "run", "dashboard.py", "--server.address=0.0.0.0"]
+    environment: *db-env
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      schema-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8501/_stcore/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     restart: unless-stopped
 
 volumes:
