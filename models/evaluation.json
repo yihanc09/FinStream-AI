@@ -1,0 +1,27 @@
+{
+  "calibration_start": "2020-05-01",
+  "calibration_false_positive_target": 0.01,
+  "fit_rows": 96284,
+  "calibration_rows": 131229,
+  "test_rows_scored": 552947,
+  "test_rows_without_enough_history": 2772,
+  "test_fraud_rows_scored": 2086,
+  "amount_only": {
+    "threshold": 0.6906855907720976,
+    "average_precision": 0.13316514633571946,
+    "precision": 0.1573627740631317,
+    "recall": 0.4851390220517737,
+    "false_positive_rate": 0.009837327383859087,
+    "flagged": 6431,
+    "fraud_flagged": 1012
+  },
+  "sequence": {
+    "threshold": 0.6619650936097009,
+    "average_precision": 0.092661906609701,
+    "precision": 0.09769882922890594,
+    "recall": 0.3480345158197507,
+    "false_positive_rate": 0.012171854605789845,
+    "flagged": 7431,
+    "fraud_flagged": 726
+  }
+}

@@ -31,3 +31,7 @@ CREATE INDEX IF NOT EXISTS transaction_risk_customer_history_idx
     ON transaction_risk (replay_id, customer_id, source_time DESC, streamed_at DESC);
 CREATE INDEX IF NOT EXISTS transaction_risk_streamed_at_idx
     ON transaction_risk (streamed_at DESC);
+
+ALTER TABLE transaction_risk
+    ADD COLUMN IF NOT EXISTS model_score DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS model_alert BOOLEAN;

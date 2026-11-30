@@ -9,3 +9,4 @@ COPY sample/ sample/
 COPY .streamlit/ .streamlit/
 COPY dashboard.py .
 COPY sql/ sql/
+COPY models/ models/

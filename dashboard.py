@@ -60,21 +60,23 @@ def read_dashboard(window: int) -> tuple:
             (since,),
         ).fetchall()
 
-        alert_count = cursor.execute(
+        flags = cursor.execute(
             """
-            SELECT count(*) FROM transaction_risk
-            WHERE streamed_at >= %s AND rule_alert IS NOT NULL
+            SELECT count(*) FILTER (WHERE rule_alert IS NOT NULL) AS rule_alerts,
+                   count(*) FILTER (WHERE model_alert IS TRUE) AS model_alerts
+            FROM transaction_risk
+            WHERE streamed_at >= %s
             """,
             (since,),
-        ).fetchone()["count"]
+        ).fetchone()
 
         risk = cursor.execute(
             """
             SELECT customer_id, streamed_at, amount_usd::double precision AS amount,
-                   amount_multiple, rule_alert
+                   amount_multiple, rule_alert, model_score, model_alert
             FROM transaction_risk
             WHERE streamed_at >= %s AND amount_multiple IS NOT NULL
-            ORDER BY (rule_alert IS NOT NULL) DESC, streamed_at DESC LIMIT 600
+            ORDER BY (rule_alert IS NOT NULL OR model_alert IS TRUE) DESC, streamed_at DESC LIMIT 600
             """,
             (since,),
         ).fetchall()
@@ -82,15 +84,15 @@ def read_dashboard(window: int) -> tuple:
         alerts = cursor.execute(
             """
             SELECT r.streamed_at, r.customer_id, t.category, r.amount_usd::double precision AS amount,
-                   r.amount_multiple, r.purchases_last_hour, r.rule_alert, t.is_fraud
+                   r.amount_multiple, r.rule_alert, r.model_score, r.model_alert, t.is_fraud
             FROM transaction_risk r
             LEFT JOIN transactions t USING (event_id)
-            WHERE r.streamed_at >= %s AND r.rule_alert IS NOT NULL
+            WHERE r.streamed_at >= %s AND (r.rule_alert IS NOT NULL OR r.model_alert IS TRUE)
             ORDER BY r.streamed_at DESC LIMIT 15
             """,
             (since,),
         ).fetchall()
-    return summary, rate, categories, alert_count, risk, alerts
+    return summary, rate, categories, flags, risk, alerts
 
 
 def show_rate(rows: list[dict], window: int) -> None:
@@ -104,11 +106,12 @@ def show_rate(rows: list[dict], window: int) -> None:
         .rename_axis("bucket")
         .reset_index()
     )
+    frame["clock"] = frame["bucket"].dt.strftime("%H:%M:%S")
     chart = alt.Chart(frame).mark_area(color=TEAL, opacity=0.35, line={"color": TEAL}).encode(
         x=alt.X("bucket:T", title="Replay time (UTC)", scale=alt.Scale(type="utc")),
         y=alt.Y("purchases:Q", title="Transactions / 10 sec"),
         tooltip=[
-            alt.Tooltip("bucket:T", title="Replay time (UTC)", format="%H:%M:%S", timeUnit="utchoursminutesseconds"),
+            alt.Tooltip("clock:N", title="Replay time (UTC)"),
             alt.Tooltip("purchases:Q", title="Transactions"),
         ],
     )
@@ -134,7 +137,8 @@ def show_risk(rows: list[dict]) -> None:
         return
 
     frame = pd.DataFrame(rows)
-    frame["status"] = frame["rule_alert"].apply(lambda reason: "Flagged" if reason else "Other purchase")
+    flagged = frame["rule_alert"].notna() | frame["model_alert"].eq(True)
+    frame["status"] = flagged.map({True: "Flagged", False: "Other purchase"})
     chart = alt.Chart(frame).mark_circle(size=55, opacity=0.72).encode(
         x=alt.X("amount:Q", title="Purchase amount (USD)", axis=alt.Axis(format="$,.0f")),
         y=alt.Y("amount_multiple:Q", title="Times the customer's prior median", scale=alt.Scale(type="symlog")),
@@ -152,17 +156,47 @@ def show_risk(rows: list[dict]) -> None:
         ],
     )
     st.altair_chart(chart.properties(height=260), use_container_width=True)
-    st.caption("Up to 600 scored purchases in the selected window, with flags shown first.")
+    st.caption("Up to 600 purchases with a spending baseline. The sample prioritizes flagged purchases.")
+
+
+def show_model(rows: list[dict]) -> None:
+    st.subheader("Anomaly scores over time")
+    scored = [
+        {**row, "status": "Model flag" if row["model_alert"] else "Other purchase"}
+        for row in rows
+        if row["model_score"] is not None
+    ]
+    if not scored:
+        st.info("The model scores a customer after three previous purchases in the replay.")
+        return
+
+    chart = alt.Chart(pd.DataFrame(scored)).mark_circle(size=60, opacity=0.72).encode(
+        x=alt.X("streamed_at:T", title="Replay time (UTC)", scale=alt.Scale(type="utc")),
+        y=alt.Y("model_score:Q", title="Isolation Forest score", scale=alt.Scale(zero=False)),
+        color=alt.Color(
+            "status:N",
+            scale=alt.Scale(domain=["Other purchase", "Model flag"], range=[TEAL, AMBER]),
+            legend=alt.Legend(title=None, orient="top"),
+        ),
+        tooltip=[
+            alt.Tooltip("customer_id:N", title="Customer"),
+            alt.Tooltip("amount:Q", title="Amount", format="$,.2f"),
+            alt.Tooltip("model_score:Q", title="Anomaly score", format=".3f"),
+        ],
+    )
+    st.altair_chart(chart.properties(height=260), use_container_width=True)
+    st.caption("Higher scores indicate less typical purchases. Points use the same sample as the spending chart.")
 
 
 def show_alerts(rows: list[dict]) -> None:
-    st.subheader("Recent rule alerts")
+    st.subheader("Recent alerts")
     if not rows:
-        st.info("No rule alerts in this window yet.")
+        st.info("No rule or model alerts in this window yet.")
         return
     frame = pd.DataFrame(rows)
     frame["streamed_at"] = pd.to_datetime(frame["streamed_at"], utc=True).dt.strftime("%H:%M:%S")
     frame["category"] = category_names(frame["category"].fillna("Pending"))
+    frame["model_alert"] = frame["model_alert"].map({True: "Flagged", False: "Clear"}).fillna("Unscored")
     frame["is_fraud"] = frame["is_fraud"].map({True: "Fraud", False: "Legitimate"}).fillna("Pending")
     st.dataframe(
         frame,
@@ -174,8 +208,9 @@ def show_alerts(rows: list[dict]) -> None:
             "category": "Category",
             "amount": st.column_config.NumberColumn("Amount", format="dollar"),
             "amount_multiple": st.column_config.NumberColumn("Times prior median", format="%.1f×"),
-            "purchases_last_hour": "Prior purchases in 1h",
-            "rule_alert": "Why it was flagged",
+            "rule_alert": "Rule",
+            "model_score": st.column_config.NumberColumn("Anomaly score", format="%.3f"),
+            "model_alert": "Model",
             "is_fraud": "Sparkov label",
         },
     )
@@ -184,7 +219,7 @@ def show_alerts(rows: list[dict]) -> None:
 @st.fragment(run_every="2s")
 def live_monitor(window: int) -> None:
     try:
-        summary, rate, categories, alerts, risk, recent_alerts = read_dashboard(window)
+        summary, rate, categories, flags, risk, recent_alerts = read_dashboard(window)
     except psycopg.Error:
         st.warning("Waiting for PostgreSQL. The dashboard will retry automatically.")
         return
@@ -198,11 +233,12 @@ def live_monitor(window: int) -> None:
     status = "Receiving transactions" if age <= 10 else "Waiting for new transactions"
     st.caption(f"{status} · Last purchase at {latest:%H:%M:%S} UTC · Refreshes every 2 seconds")
 
-    total, recent, spend, flagged = st.columns(4)
+    total, recent, spend, rule, model = st.columns(5)
     total.metric("Transactions stored", f"{summary['total']:,}", border=True)
     recent.metric(f"Purchases · {window} min", f"{summary['recent']:,}", border=True)
     spend.metric(f"Spend · {window} min", f"${summary['spend']:,.0f}", border=True)
-    flagged.metric(f"Rule alerts · {window} min", f"{alerts:,}", border=True)
+    rule.metric(f"Rule alerts · {window} min", f"{flags['rule_alerts']:,}", border=True)
+    model.metric(f"Model alerts · {window} min", f"{flags['model_alerts']:,}", border=True)
 
     if rate:
         left, right = st.columns(2)
@@ -213,7 +249,11 @@ def live_monitor(window: int) -> None:
     else:
         st.info("No purchases arrived during the selected window.")
 
-    show_risk(risk)
+    left, right = st.columns(2)
+    with left:
+        show_risk(risk)
+    with right:
+        show_model(risk)
     show_alerts(recent_alerts)
 
 
