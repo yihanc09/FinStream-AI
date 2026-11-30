@@ -112,7 +112,7 @@ def show_rate(rows: list[dict], window: int) -> None:
             alt.Tooltip("purchases:Q", title="Transactions"),
         ],
     )
-    st.altair_chart(chart.properties(height=245), width="stretch")
+    st.altair_chart(chart.properties(height=245), use_container_width=True)
 
 
 def show_categories(rows: list[dict]) -> None:
@@ -124,7 +124,7 @@ def show_categories(rows: list[dict]) -> None:
         y=alt.Y("category:N", title=None, sort="-x"),
         tooltip=["category:N", alt.Tooltip("spend:Q", title="Spend", format="$,.2f")],
     )
-    st.altair_chart(chart.properties(height=245), width="stretch")
+    st.altair_chart(chart.properties(height=245), use_container_width=True)
 
 
 def show_risk(rows: list[dict]) -> None:
@@ -151,7 +151,7 @@ def show_risk(rows: list[dict]) -> None:
             alt.Tooltip("rule_alert:N", title="Rule"),
         ],
     )
-    st.altair_chart(chart.properties(height=260), width="stretch")
+    st.altair_chart(chart.properties(height=260), use_container_width=True)
     st.caption("Up to 600 scored purchases in the selected window, with flags shown first.")
 
 
