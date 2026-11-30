@@ -110,6 +110,18 @@ services:
     restart: unless-stopped
 
 
+  analytics:
+    <<: *app
+    command: ["python", "-m", "finstream.analytics_consumer"]
+    environment:
+      <<: [*kafka-env, *db-env]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      schema-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   kafka-data:
