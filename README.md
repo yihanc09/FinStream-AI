@@ -8,11 +8,11 @@ FinStream AI replays simulated credit card purchases and flags transactions that
 
 ## Dashboard walkthrough
 
-[▶ Click to watch the 22-second dashboard walkthrough](docs/finstream-walkthrough.gif?raw=true)
-
-Watch the transaction counts update, switch the time window, and review rule and model alerts from the simulated replay.
-
 [![Dashboard preview showing purchase counts, category spending, customer baselines, and anomaly scores](docs/finstream-dashboard.png)](docs/finstream-walkthrough.gif?raw=true)
+
+[▶ Click here to watch the 22-second walkthrough](docs/finstream-walkthrough.gif?raw=true)
+
+<sub>The recording shows transaction counts updating, the time window changing, and recent rule and model alerts from the simulated replay.</sub>
 
 ## Run locally
 
@@ -38,6 +38,20 @@ docker compose down
 ```
 
 The last command stops the services and keeps the Kafka and PostgreSQL data volumes.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [`finstream/`](finstream/) | Kafka producer and consumers, transaction features, and model scoring |
+| [`finstream/dashboard/`](finstream/dashboard/) | Streamlit app and stylesheet |
+| [`finstream/sql/`](finstream/sql/) | PostgreSQL schema used at startup |
+| [`data/sample/`](data/sample/) | Bundled transaction extract for the default replay |
+| [`models/`](models/) | Trained Isolation Forest and evaluation results |
+| [`scripts/`](scripts/) | Sample preparation and model training |
+| [`docs/`](docs/) | Dashboard screenshot and walkthrough recording |
+
+The Dockerfile, Compose files, and Python dependency list are at the repository root. Download the full Sparkov CSV files into `data/` for a full replay or model training.
 
 ## Data source
 

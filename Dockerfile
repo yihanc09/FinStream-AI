@@ -5,8 +5,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY finstream/ finstream/
-COPY sample/ sample/
+COPY data/sample/transactions.csv data/sample/
 COPY .streamlit/ .streamlit/
-COPY dashboard.py dashboard.css ./
-COPY sql/ sql/
 COPY models/ models/

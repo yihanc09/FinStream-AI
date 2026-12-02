@@ -2,6 +2,9 @@
 .venv
 .env
 .env.*
-data
+data/*
+!data/sample/
+docs
+**/.DS_Store
 **/__pycache__
 .streamlit/secrets.toml

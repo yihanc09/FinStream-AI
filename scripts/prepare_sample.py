@@ -10,7 +10,7 @@ from finstream.events import REPLAY_COLUMNS, purchases
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("--output", type=Path, default=Path("sample/transactions.csv"))
+    parser.add_argument("--output", type=Path, default=Path("data/sample/transactions.csv"))
     parser.add_argument("--start", type=int, default=1300)
     parser.add_argument("--rows", type=int, default=12000)
     args = parser.parse_args()

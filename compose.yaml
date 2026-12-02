@@ -86,7 +86,7 @@ services:
     command: ["python", "-m", "finstream.producer"]
     environment:
       <<: *kafka-env
-      REPLAY_PATH: sample/transactions.csv
+      REPLAY_PATH: data/sample/transactions.csv
       REPLAY_RATE: ${REPLAY_RATE:-12}
     depends_on:
       kafka-init:
@@ -120,7 +120,7 @@ services:
 
   dashboard:
     <<: *app
-    command: ["streamlit", "run", "dashboard.py", "--server.address=0.0.0.0"]
+    command: ["python", "-m", "streamlit", "run", "finstream/dashboard/app.py", "--server.address=0.0.0.0"]
     environment: *db-env
     ports:
       - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"

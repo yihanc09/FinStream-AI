@@ -17,7 +17,7 @@ def connect(*, read_only: bool = False) -> psycopg.Connection:
 
 
 if __name__ == "__main__":
-    schema = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
+    schema = Path(__file__).resolve().parent / "sql" / "schema.sql"
     with connect() as connection:
         connection.execute(schema.read_text(encoding="utf-8"))
     print("PostgreSQL schema is ready.")
