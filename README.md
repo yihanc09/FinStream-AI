@@ -2,9 +2,17 @@
 
 [Open the live Streamlit dashboard](https://hamburg-vessel-ourselves-consisting.trycloudflare.com)
 
+<sub>The live link uses a temporary Cloudflare tunnel and is available only while the host and tunnel are running. If the link is unavailable, follow the <a href="#run-locally">local setup steps</a> to open the interactive dashboard on your computer.</sub>
+
 FinStream AI replays simulated credit card purchases and flags transactions that stand out from a customer's recent spending. I wanted to see how much context a few previous purchases can add. A $300 charge might be routine for one customer and several times the usual amount for another.
 
-![Streamlit dashboard showing live purchase counts, category spending, customer baselines, and anomaly scores](docs/finstream-dashboard.png)
+## Dashboard walkthrough
+
+[▶ Click to watch the 22-second dashboard walkthrough](docs/finstream-walkthrough.gif?raw=true)
+
+Watch the transaction counts update, switch the time window, and review rule and model alerts from the simulated replay.
+
+[![Dashboard preview showing purchase counts, category spending, customer baselines, and anomaly scores](docs/finstream-dashboard.png)](docs/finstream-walkthrough.gif?raw=true)
 
 ## Run locally
 
