@@ -1,8 +1,6 @@
 # FinStream AI
 
-[Open the live Streamlit dashboard](https://hamburg-vessel-ourselves-consisting.trycloudflare.com)
-
-<sub>The live link uses a temporary Cloudflare tunnel and is available only while the host and tunnel are running. If the link is unavailable, follow the <a href="#run-locally">local setup steps</a> to open the interactive dashboard on your computer.</sub>
+[Watch the dashboard walkthrough](#dashboard-walkthrough) · [Run the live pipeline locally](#run-locally)
 
 FinStream AI replays simulated credit card purchases and flags transactions that stand out from a customer's recent spending. I wanted to see how much context a few previous purchases can add. A $300 charge might be routine for one customer and several times the usual amount for another.
 
@@ -47,8 +45,9 @@ The last command stops the services and keeps the Kafka and PostgreSQL data volu
 | [`finstream/dashboard/`](finstream/dashboard/) | Streamlit app and stylesheet |
 | [`finstream/sql/`](finstream/sql/) | PostgreSQL schema used at startup |
 | [`data/sample/`](data/sample/) | Bundled transaction extract for the default replay |
+| [`data/demo/`](data/demo/) | Precomputed replay snapshot for the hosted dashboard |
 | [`models/`](models/) | Trained Isolation Forest and evaluation results |
-| [`scripts/`](scripts/) | Sample preparation and model training |
+| [`scripts/`](scripts/) | Sample preparation, model training, and snapshot generation |
 | [`docs/`](docs/) | Dashboard screenshot and walkthrough recording |
 
 The Dockerfile, Compose files, and Python dependency list are at the repository root. Download the full Sparkov CSV files into `data/` for a full replay or model training.
@@ -123,15 +122,17 @@ python -m pip install -r requirements.txt
 python -m scripts.train_model
 ```
 
-## Public demo
+## Snapshot demo
 
-I shared the Streamlit service over a Cloudflare Quick Tunnel. Kafka and PostgreSQL use the private Compose network. The demo link stays live while Docker and the tunnel are running. If the tunnel restarts, Cloudflare assigns a new URL.
+The snapshot is an interactive Streamlit app backed by a fixed replay of all 12,000 bundled purchases. Use the replay window selector to explore spending, compare purchase amounts against customer baselines, and review rule and model alerts. The snapshot runs from a precomputed file and needs no database, Kafka broker, or secrets.
 
-To open another temporary demo link after starting the local stack, run this command and use the HTTPS URL it prints.
+To run the snapshot on your computer, install the dashboard dependencies and launch Streamlit from the repository root.
 
 ```bash
-docker run --rm --network finstream_default cloudflare/cloudflared:2026.10.2 \
-  tunnel --no-autoupdate --protocol http2 --url http://dashboard:8501
+python -m pip install -r finstream/dashboard/requirements.txt
+python -m streamlit run finstream/dashboard/app.py
 ```
 
-For a fixed URL, the same Compose stack can run on an always-on host behind a named [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/get-started/).
+For [Streamlit Community Cloud](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy), deploy `main` with `finstream/dashboard/app.py` as the entrypoint and Python 3.11. For new transactions and automatic refreshes, use the [local Docker Compose pipeline](#run-locally).
+
+To regenerate the snapshot after changing the bundled data or model, install the root `requirements.txt` and run `python -m scripts.build_snapshot`.

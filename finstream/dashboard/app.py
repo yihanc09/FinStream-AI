@@ -1,19 +1,18 @@
-from datetime import datetime, timedelta, timezone
+import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 import altair as alt
 import pandas as pd
-import psycopg
 import streamlit as st
-from psycopg.rows import dict_row
-
-from finstream.database import connect
 
 INK = "#202a34"
 MUTED = "#59636e"
 NAVY = "#385572"
 SLATE = "#7188a0"
 RUST = "#a34837"
+SNAPSHOT_PATH = Path(__file__).resolve().parents[2] / "data" / "demo" / "dashboard_snapshot.json"
 
 st.set_page_config(page_title="FinStream AI | Card transaction monitor", layout="wide")
 st.html(f"<style>{Path(__file__).with_name('dashboard.css').read_text(encoding='utf-8')}</style>")
@@ -36,92 +35,6 @@ def category_names(values: pd.Series) -> pd.Series:
         return labels.get(category, category.replace("_", " ").title())
 
     return values.map(name)
-
-
-@st.cache_data(ttl=1, max_entries=8, show_spinner=False)
-def read_dashboard(window: int) -> tuple:
-    now = datetime.now(timezone.utc)
-    since = now - timedelta(minutes=window)
-    bucket_end = now.replace(second=now.second // 10 * 10, microsecond=0)
-    bucket_start = bucket_end - timedelta(minutes=window)
-    with connect(read_only=True) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        cursor.execute(
-            """
-            SELECT count(*) AS total, max(streamed_at) AS latest,
-                   count(*) FILTER (WHERE streamed_at >= %(since)s) AS recent,
-                   coalesce(sum(amount_usd) FILTER (WHERE streamed_at >= %(since)s), 0) AS spend
-            FROM transactions
-            """,
-            {"since": since},
-        )
-        summary = cursor.fetchone()
-
-        rate = cursor.execute(
-            """
-            SELECT date_bin('10 seconds', streamed_at, TIMESTAMPTZ '2000-01-01+00') AS bucket,
-                   count(*) AS purchases
-            FROM transactions WHERE streamed_at >= %s AND streamed_at < %s
-            GROUP BY bucket ORDER BY bucket
-            """,
-            (bucket_start, bucket_end),
-        ).fetchall()
-
-        categories = cursor.execute(
-            """
-            SELECT category, sum(amount_usd)::double precision AS spend
-            FROM transactions WHERE streamed_at >= %s
-            GROUP BY category ORDER BY spend DESC LIMIT 7
-            """,
-            (since,),
-        ).fetchall()
-
-        flags = cursor.execute(
-            """
-            SELECT count(*) FILTER (WHERE rule_alert IS NOT NULL) AS rule_alerts,
-                   count(*) FILTER (WHERE model_alert IS TRUE) AS model_alerts
-            FROM transaction_risk
-            WHERE streamed_at >= %s
-            """,
-            (since,),
-        ).fetchone()
-
-        risk = cursor.execute(
-            """
-            WITH recent AS (
-                SELECT customer_id, streamed_at, amount_usd, amount_multiple, rule_alert,
-                       model_score, model_alert,
-                       rule_alert IS NOT NULL OR model_alert IS TRUE AS flagged
-                FROM transaction_risk
-                WHERE streamed_at >= %s AND amount_multiple IS NOT NULL
-            ),
-            ranked AS (
-                SELECT *,
-                       row_number() OVER (PARTITION BY flagged ORDER BY streamed_at DESC) AS position,
-                       count(*) OVER (PARTITION BY flagged) AS group_size
-                FROM recent
-            )
-            SELECT customer_id, streamed_at, amount_usd::double precision AS amount,
-                   amount_multiple, rule_alert, model_score, model_alert
-            FROM ranked
-            WHERE (flagged AND position <= 250)
-               OR (NOT flagged AND mod(position - 1, (group_size + 349) / 350) = 0)
-            ORDER BY streamed_at
-            """,
-            (since,),
-        ).fetchall()
-
-        alerts = cursor.execute(
-            """
-            SELECT r.streamed_at, r.customer_id, t.category, r.amount_usd::double precision AS amount,
-                   r.amount_multiple, r.rule_alert, r.model_score, r.model_alert, t.is_fraud
-            FROM transaction_risk r
-            LEFT JOIN transactions t USING (event_id)
-            WHERE r.streamed_at >= %s AND (r.rule_alert IS NOT NULL OR r.model_alert IS TRUE)
-            ORDER BY r.streamed_at DESC LIMIT 15
-            """,
-            (since,),
-        ).fetchall()
-    return summary, rate, categories, flags, risk, alerts, bucket_start, bucket_end
 
 
 def show_chart(chart: alt.Chart, height: int = 155) -> None:
@@ -289,13 +202,17 @@ def show_alerts(rows: list[dict]) -> None:
 
 @st.fragment(run_every="2s")
 def live_monitor(window: int) -> None:
+    import psycopg
+
+    from finstream.dashboard.live import read_dashboard
+
     try:
-        summary, rate, categories, flags, risk, recent_alerts, bucket_start, bucket_end = read_dashboard(window)
+        dashboard = read_dashboard(window)
     except psycopg.Error:
         st.warning("Waiting for PostgreSQL. The dashboard will retry automatically.")
         return
 
-    latest = summary["latest"]
+    latest = dashboard[0]["latest"]
     if latest is None:
         st.info("Waiting for the first transaction from Kafka.")
         return
@@ -309,8 +226,33 @@ def live_monitor(window: int) -> None:
         f'<span>Last event {latest:%H:%M:%S} UTC · Updates every 2 seconds</span></div>'
     )
 
+    render_dashboard(*dashboard)
+
+
+@st.cache_data(show_spinner=False)
+def read_snapshot() -> dict:
+    return json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
+
+
+def snapshot_monitor(snapshot: dict, window: str) -> None:
+    st.html(
+        '<div class="stream-status snapshot"><strong>Snapshot demo</strong>'
+        f'<span>One simulated replay · {snapshot["replay_rate"]} transactions per second · Fixed data</span></div>'
+    )
+    data = snapshot["windows"][window]
+    render_dashboard(
+        data["summary"], data["rate"], data["categories"], data["flags"], data["risk"], data["alerts"],
+        datetime.fromisoformat(data["bucket_start"]), datetime.fromisoformat(snapshot["end"]),
+        total_label="Purchases in replay",
+    )
+
+
+def render_dashboard(
+    summary: dict, rate: list, categories: list, flags: dict, risk: list, recent_alerts: list,
+    bucket_start: datetime, bucket_end: datetime, *, total_label: str = "Total stored",
+) -> None:
     total, recent, spend, rule, model = st.columns(5)
-    total.metric("Total stored", f"{summary['total']:,}", border=True)
+    total.metric(total_label, f"{summary['total']:,}", border=True)
     recent.metric("Purchases in window", f"{summary['recent']:,}", border=True)
     spend.metric("Spend in window", f"${summary['spend']:,.0f}", border=True)
     rule.metric("Rule alerts", f"{flags['rule_alerts']:,}", border=True)
@@ -334,13 +276,29 @@ def live_monitor(window: int) -> None:
         show_alerts(recent_alerts)
 
 
-with st.container(key="masthead"):
-    st.markdown("**FinStream AI**")
-    heading, controls = st.columns([3, 1], vertical_alignment="bottom")
-    with heading:
-        st.title("Card transaction monitor")
-        st.write("Live replay of simulated Sparkov card purchases.")
-    with controls:
-        window = st.selectbox("Time window", [5, 15, 30], format_func=lambda minutes: f"Last {minutes} minutes")
+def main() -> None:
+    live = os.getenv("FINSTREAM_MODE") == "live"
+    with st.container(key="masthead"):
+        st.markdown("**FinStream AI**")
+        heading, controls = st.columns([3, 1], vertical_alignment="bottom")
+        with heading:
+            st.title("Card transaction monitor")
+            if live:
+                st.write("Live replay of simulated Sparkov card purchases.")
+            else:
+                st.write("Explore a fixed replay of simulated Sparkov card purchases.")
+        with controls:
+            if live:
+                window = st.selectbox("Time window", [5, 15, 30], format_func=lambda m: f"Last {m} minutes")
+            else:
+                labels = {"full": "Full replay", "15": "Last 15 minutes", "5": "Last 5 minutes"}
+                window = st.selectbox("Replay window", list(labels), format_func=labels.__getitem__)
 
-live_monitor(window)
+    if live:
+        live_monitor(window)
+    else:
+        snapshot_monitor(read_snapshot(), window)
+
+
+if __name__ == "__main__":
+    main()

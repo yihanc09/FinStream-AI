@@ -63,6 +63,10 @@
     color: #873f35;
 }
 
+.stream-status.snapshot strong {
+    color: #385572;
+}
+
 [data-testid="stMetric"] {
     background: #ffffff;
     border-color: #deddd6;
