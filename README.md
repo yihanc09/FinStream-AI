@@ -1,6 +1,8 @@
 # FinStream AI
 
-[Watch the dashboard walkthrough](#dashboard-walkthrough) · [Run the live pipeline locally](#run-locally)
+**[Open the interactive Streamlit demo](https://finstream-ai-demo.streamlit.app/)** · [Run the live pipeline locally](#run-locally)
+
+<sub>The hosted demo uses a fixed replay of 12,000 simulated purchases. If Streamlit shows a sleep screen, click “Yes, get this app back up!” or watch the <a href="#dashboard-walkthrough">recorded walkthrough</a>.</sub>
 
 FinStream AI replays simulated credit card purchases and flags transactions that stand out from a customer's recent spending. I wanted to see how much context a few previous purchases can add. A $300 charge might be routine for one customer and several times the usual amount for another.
 
@@ -10,7 +12,7 @@ FinStream AI replays simulated credit card purchases and flags transactions that
 
 [▶ Click here to watch the 22-second walkthrough](docs/finstream-walkthrough.gif?raw=true)
 
-<sub>The recording shows transaction counts updating, the time window changing, and recent rule and model alerts from the simulated replay.</sub>
+<sub>The recording shows the local live pipeline updating transaction counts and displaying rule and model alerts as the time window changes.</sub>
 
 ## Run locally
 
